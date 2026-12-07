@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>OpenTranslate - 设置</title>
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      body {
+        background: var(--c-bg-2);
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 32px 20px 100px;
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 24px;
+        font-size: 22px;
+      }
+      h1 img {
+        width: 32px;
+        height: 32px;
+      }
+      section {
+        margin-bottom: 18px;
+        padding: 20px 22px;
+        border: 1px solid var(--c-border);
+        border-radius: 12px;
+        background: var(--c-bg);
+      }
+      h2 {
+        margin: 0 0 14px;
+        font-size: 16px;
+      }
+      .field {
+        margin-bottom: 14px;
+      }
+      .field > label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 500;
+      }
+      .field .hint {
+        margin-top: 4px;
+      }
+      .inline {
+        display: flex;
+        gap: 8px;
+      }
+      .inline > * {
+        flex: 1;
+      }
+      .grid3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0;
+      }
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        align-items: center;
+        padding: 12px;
+        border-top: 1px solid var(--c-border);
+        background: var(--c-bg);
+      }
+      #status {
+        min-width: 260px;
+        font-size: 13px;
+      }
+      #status.ok {
+        color: var(--c-ok);
+      }
+      #status.err {
+        color: var(--c-err);
+      }
+      #showKey {
+        flex: 0 0 auto;
+      }
+      .stat-cards {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .stat-card {
+        padding: 12px 14px;
+        border: 1px solid var(--c-border);
+        border-radius: 10px;
+        background: var(--c-bg-2);
+      }
+      .stat-card .title {
+        font-size: 12px;
+        color: var(--c-sub);
+        margin-bottom: 4px;
+      }
+      .stat-card .big {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat-card .cost {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--c-ok);
+      }
+      .stat-card .tok {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .stat-card .sub {
+        margin-top: 4px;
+        font-size: 12px;
+        color: var(--c-sub);
+        font-variant-numeric: tabular-nums;
+      }
+      table.usage-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        margin-bottom: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      table.usage-table th,
+      table.usage-table td {
+        padding: 7px 8px;
+        border-bottom: 1px solid var(--c-border);
+        text-align: right;
+      }
+      table.usage-table th:first-child,
+      table.usage-table td:first-child {
+        text-align: left;
+      }
+      table.usage-table th {
+        color: var(--c-sub);
+        font-weight: 500;
+        font-size: 12px;
+      }
+      .usage-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .price-note {
+        margin-top: 6px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: var(--c-bg-2);
+        font-size: 12px;
+        color: var(--c-sub);
+      }
+      .ollama-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--c-border);
+        border-radius: 8px;
+        background: var(--c-bg-2);
+        font-size: 13px;
+      }
+      .ollama-bar.ok {
+        border-color: rgba(5, 150, 105, 0.35);
+        background: rgba(16, 185, 129, 0.08);
+      }
+      .ollama-bar.warn-cors {
+        border-color: rgba(217, 119, 6, 0.4);
+        background: rgba(250, 204, 21, 0.12);
+      }
+      .ollama-bar .btns {
+        display: flex;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .btn-sm {
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1><img src="icons/icon128.png" alt="" />OpenTranslate · 设置</h1>
+
+      <section>
+        <h2>模型服务（OpenAI 兼容 API / 本地 Ollama）</h2>
+        <div class="field">
+          <label for="baseUrlPreset">接口地址（OpenAI 兼容模式）</label>
+          <select id="baseUrlPreset"></select>
+          <input type="text" id="baseUrl" style="margin-top: 8px" placeholder="https://xxx/compatible-mode/v1 或 http://localhost:11434/v1" hidden />
+          <div class="hint">
+            百炼请选择与 API Key 所属地域一致的地址；本地模型可选「Ollama（本地模型，免费）」或选「自定义…」填入 LM Studio / vLLM 等本地地址。
+          </div>
+          <div class="ollama-bar" id="ollamaBar">
+            <span id="ollamaText" class="hint">正在检测本地 Ollama（localhost:11434）…</span>
+            <div class="btns">
+              <button class="btn btn-sm btn-primary" id="useOllama" type="button" hidden>一键使用 Ollama</button>
+              <button class="btn btn-sm" id="copyCorsCmd" type="button" hidden>复制 macOS 跨域命令</button>
+              <button class="btn btn-sm" id="detectOllama" type="button">重新检测</button>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="apiKey">API Key</label>
+          <div class="inline">
+            <input type="password" id="apiKey" placeholder="sk-xxxxxxxxxxxxxxxx" autocomplete="off" />
+            <button class="btn" id="showKey" type="button">显示</button>
+          </div>
+          <div class="hint" id="apiKeyHint">
+            在 <a href="https://bailian.console.aliyun.com/?tab=model#/api-key" target="_blank">百炼控制台 → API Key</a> 创建。Key 仅保存在本机，不会同步；使用本地 Ollama 时可留空。
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>模型</h2>
+        <div class="field">
+          <label for="modelPreset">翻译模型</label>
+          <select id="modelPreset"></select>
+          <input type="text" id="model" style="margin-top: 8px" placeholder="输入模型 ID，例如 deepseek-v4-pro" hidden />
+          <div id="modelPriceHint" class="price-note"></div>
+          <div class="hint">需要先在百炼「模型广场」开通对应模型。Qwen-MT 是专用翻译模型，会逐段调用并使用 translation_options 参数。</div>
+        </div>
+        <div class="inline">
+          <div class="field">
+            <label for="customPriceInput">自定义输入单价（可选，元 / 百万 tokens）</label>
+            <input type="number" id="customPriceInput" min="0" step="0.01" placeholder="留空则使用百炼参考价" />
+          </div>
+          <div class="field">
+            <label for="customPriceOutput">自定义输出单价（可选，元 / 百万 tokens）</label>
+            <input type="number" id="customPriceOutput" min="0" step="0.01" placeholder="留空则使用百炼参考价" />
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="disableThinking" /> 关闭深度思考（百炼发 <code>enable_thinking: false</code>，Ollama 发 <code>reasoning_effort: "none"</code>，翻译更快，推荐）</label>
+        <div class="field" style="max-width: 240px">
+          <label for="temperature">Temperature</label>
+          <input type="number" id="temperature" min="0" max="2" step="0.1" />
+        </div>
+      </section>
+
+      <section>
+        <h2>翻译</h2>
+        <div class="field" style="max-width: 240px">
+          <label for="targetLang">目标语言</label>
+          <select id="targetLang"></select>
+        </div>
+        <div class="field">
+          <label for="extraPrompt">额外翻译要求（可选）</label>
+          <textarea id="extraPrompt" placeholder="例如：这是计算机技术文档，术语保持英文原文：Prompt、Token、Agent；语气简洁专业。"></textarea>
+          <div class="hint">会追加到系统提示词中。对 Qwen-MT 模型会作为 domains（领域提示）传入，建议用英文描述。</div>
+        </div>
+      </section>
+
+      <section>
+        <h2>显示</h2>
+        <div class="inline">
+          <div class="field">
+            <label for="displayMode">显示方式</label>
+            <select id="displayMode">
+              <option value="bilingual">双语对照</option>
+              <option value="translation">仅显示译文</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="theme">译文样式</label>
+            <select id="theme"></select>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="showFab" /> 在网页右侧显示悬浮翻译按钮</label>
+        <label class="check"><input type="checkbox" id="autoOpenPdf" /> 打开在线/本地 PDF 时自动用双语排版阅读器接管（未勾选时也可点右侧「译」按钮随时翻译）</label>
+      </section>
+
+      <section>
+        <h2>自动翻译</h2>
+        <div class="field">
+          <label for="autoSites">打开这些网站时自动翻译（每行一个域名，包含子域名）</label>
+          <textarea id="autoSites" placeholder="news.ycombinator.com&#10;medium.com"></textarea>
+        </div>
+      </section>
+
+      <section>
+        <h2>性能与缓存</h2>
+        <div class="grid3">
+          <div class="field">
+            <label for="batchSize">每批段落数</label>
+            <input type="number" id="batchSize" min="1" max="50" />
+          </div>
+          <div class="field">
+            <label for="batchChars">每批最大字符数</label>
+            <input type="number" id="batchChars" min="200" max="20000" step="100" />
+          </div>
+          <div class="field">
+            <label for="concurrency">并发请求数</label>
+            <input type="number" id="concurrency" min="1" max="16" />
+          </div>
+        </div>
+        <div class="hint">遇到 429 限流时调小并发数；模型经常漏翻、错位时调小每批段落数。</div>
+        <label class="check"><input type="checkbox" id="enableCache" /> 缓存译文（相同段落不重复请求，节省费用）</label>
+        <button class="btn" id="clearCache" type="button">清空译文缓存</button>
+      </section>
+      <section id="usage">
+        <h2>用量与费用统计</h2>
+        <div class="stat-cards">
+          <div class="stat-card">
+            <div class="title">今日消耗（<span id="usageDate">—</span>）</div>
+            <div class="big">
+              <span class="cost" id="todayCost">¥0.00</span>
+              <span class="tok" id="todayTok">0 tokens</span>
+            </div>
+            <div class="sub" id="todayDetail">输入 0 · 输出 0 · 请求 0 次 · 缓存命中 0 段</div>
+          </div>
+          <div class="stat-card">
+            <div class="title">累计消耗</div>
+            <div class="big">
+              <span class="cost" id="totalCost">¥0.00</span>
+              <span class="tok" id="totalTok">0 tokens</span>
+            </div>
+            <div class="sub" id="totalDetail">输入 0 · 输出 0 · 请求 0 次 · 缓存命中 0 段</div>
+          </div>
+        </div>
+        <table class="usage-table" id="usageTable" hidden>
+          <thead>
+            <tr>
+              <th>模型</th>
+              <th>请求数</th>
+              <th>输入 Token</th>
+              <th>输出 Token</th>
+              <th>服务端缓存</th>
+              <th>估算费用</th>
+            </tr>
+          </thead>
+          <tbody id="usageRows"></tbody>
+        </table>
+        <div id="usageEmpty" class="hint" style="margin-bottom: 12px">暂无 API 调用记录</div>
+        <div class="usage-actions">
+          <button class="btn" id="refreshUsage" type="button">刷新统计</button>
+          <button class="btn" id="resetUsage" type="button">重置统计</button>
+          <span class="hint">费用按百炼官方参考单价估算（人民币），实际结算以百炼控制台账单为准。</span>
+        </div>
+      </section>
+    </main>
+
+    <div class="bar">
+      <span id="status"></span>
+      <button class="btn" id="test" type="button">测试连接</button>
+      <button class="btn btn-primary" id="save" type="button">保存设置</button>
+    </div>
+
+    <script src="shared.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenTranslate · PDF 原版排版双语翻译</title>
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="pdf-viewer.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="tb-left">
+        <img src="icons/icon48.png" alt="" class="logo" />
+        <span id="docTitle" class="doc-title" title="">PDF 双语翻译器</span>
+        <button class="btn btn-sm" id="openFileBtn" type="button">打开本地 PDF</button>
+        <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden />
+      </div>
+
+      <div class="tb-center">
+        <select id="modelSel" class="tb-select" title="选择翻译模型（支持云端 API 与本地 Ollama）"></select>
+        <select id="langSel" class="tb-select tb-lang" title="目标语言"></select>
+
+        <div class="seg tb-seg" id="layoutSeg" title="排版视图模式">
+          <button data-v="overlay" class="active">原版对照</button>
+          <button data-v="single">原版译文</button>
+          <button data-v="list">双语段落</button>
+        </div>
+
+        <div class="seg tb-seg" id="modeSeg" title="段落列表显示方式" hidden>
+          <button data-v="bilingual" class="active">双语</button>
+          <button data-v="translation">仅译文</button>
+        </div>
+      </div>
+
+      <div class="tb-right">
+        <div class="page-nav" id="pageNav" hidden>
+          <button class="btn btn-sm" id="prevPage" type="button" title="上一页">‹</button>
+          <input type="number" id="pageInput" min="1" value="1" />
+          <span class="hint">/ <span id="pageTotal">0</span></span>
+          <button class="btn btn-sm" id="nextPage" type="button" title="下一页">›</button>
+        </div>
+        <div class="zoom-nav" id="zoomNav" hidden>
+          <button class="btn btn-sm" id="zoomOut" type="button" title="缩小">−</button>
+          <span id="zoomLabel" class="hint">100%</span>
+          <button class="btn btn-sm" id="zoomIn" type="button" title="放大">+</button>
+        </div>
+        <button class="btn btn-sm" id="translateAllBtn" type="button" hidden>翻译全部页</button>
+        <button class="btn btn-sm" id="printBtn" type="button" title="通过浏览器打印或另存为译文 PDF" hidden>存为 PDF</button>
+        <button class="btn btn-sm" id="exportBtn" type="button" hidden>导出 MD</button>
+        <span id="usagePill" class="usage-pill" title="当前 PDF 本次 Token 消耗与估算费用" hidden>0 tokens · ¥0.00</span>
+        <button class="btn btn-sm" id="optionsBtn" type="button">设置</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <div id="emptyState" class="empty-state">
+        <div class="drop-card" id="dropCard">
+          <img src="icons/icon128.png" alt="" class="drop-icon" />
+          <h2>OpenTranslate · PDF 原版排版翻译器</h2>
+          <p class="hint">
+            保留原 PDF 的图表、公式、双栏与页面排版，直接按原位置回填译文；在 Chrome 打开在线 PDF 时，直接点击页面右侧「译」悬浮按钮即可就地翻译。
+          </p>
+          <div class="drop-actions">
+            <button class="btn btn-primary" id="pickPdfBtn" type="button">选择本地 PDF 文件</button>
+            <span class="hint">或直接将 PDF 文件拖拽到此页面</span>
+          </div>
+          <div class="url-row">
+            <input type="text" id="urlInput" placeholder="或者粘贴在线 PDF 链接，例如 https://arxiv.org/pdf/2303.08774" />
+            <button class="btn" id="loadUrlBtn" type="button">打开链接</button>
+          </div>
+          <div id="loadAlert" class="alert-box" hidden></div>
+        </div>
+      </div>
+
+      <div id="viewer" class="viewer layout-overlay" hidden></div>
+    </main>
+
+    <!-- 原版译文模式下悬停段落时显示的底部原文对比条 -->
+    <div id="origTip" class="orig-tip" hidden>
+      <span class="orig-tip-tag">原文</span>
+      <span id="origTipText"></span>
+    </div>
+
+    <div id="dropOverlay" class="drop-overlay" hidden>
+      <div class="drop-overlay-inner">松开鼠标即可打开并翻译此 PDF</div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script type="module" src="pdf-viewer.js"></script>
+  </body>
+</html>

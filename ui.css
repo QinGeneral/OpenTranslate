@@ -1,0 +1,133 @@
+:root {
+  --c-primary: #2563eb;
+  --c-primary-2: #6366f1;
+  --c-text: #111827;
+  --c-sub: #6b7280;
+  --c-border: #e5e7eb;
+  --c-bg: #ffffff;
+  --c-bg-2: #f9fafb;
+  --c-ok: #059669;
+  --c-err: #dc2626;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-text: #f3f4f6;
+    --c-sub: #9ca3af;
+    --c-border: #374151;
+    --c-bg: #111827;
+    --c-bg-2: #1f2937;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 14px/1.5 system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--c-text);
+  background: var(--c-bg);
+}
+a {
+  color: var(--c-primary);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+select,
+input[type='text'],
+input[type='password'],
+input[type='number'],
+textarea {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: inherit;
+  outline: none;
+}
+select:focus,
+input:focus,
+textarea:focus {
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+}
+.btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--c-border);
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+.btn:hover {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+.btn-primary {
+  border: none;
+  color: #fff;
+  background: linear-gradient(135deg, var(--c-primary-2), var(--c-primary));
+}
+.btn-primary:hover {
+  color: #fff;
+  filter: brightness(1.08);
+}
+.btn-primary.on {
+  background: linear-gradient(135deg, #10b981, var(--c-ok));
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: none;
+}
+.seg {
+  display: flex;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.seg button {
+  flex: 1;
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  color: var(--c-sub);
+}
+.seg button.active {
+  background: var(--c-primary);
+  color: #fff;
+}
+.hint {
+  color: var(--c-sub);
+  font-size: 12px;
+}
+.warn {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(250, 204, 21, 0.18);
+  color: #a16207;
+  font-size: 13px;
+}
+@media (prefers-color-scheme: dark) {
+  .warn {
+    color: #facc15;
+  }
+}
+kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--c-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: 12px ui-monospace, Menlo, monospace;
+}

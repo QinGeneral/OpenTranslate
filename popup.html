@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      body {
+        width: 320px;
+        padding: 14px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      header img {
+        width: 24px;
+        height: 24px;
+      }
+      header h1 {
+        flex: 1;
+        margin: 0;
+        font-size: 15px;
+      }
+      header a {
+        font-size: 13px;
+      }
+      #toggle {
+        width: 100%;
+        padding: 10px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      #stats {
+        min-height: 18px;
+        margin: 6px 0 10px;
+        text-align: center;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 64px 1fr;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 9px;
+      }
+      .row label {
+        color: var(--c-sub);
+        font-size: 13px;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 4px 0 8px;
+        font-size: 13px;
+      }
+      .usage-box {
+        margin: 8px 0 10px;
+        padding: 8px 10px;
+        border: 1px solid var(--c-border);
+        border-radius: 8px;
+        background: var(--c-bg-2);
+        font-size: 12px;
+      }
+      .usage-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 5px;
+        color: var(--c-sub);
+      }
+      .usage-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .usage-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .usage-cell .k {
+        color: var(--c-sub);
+        font-size: 11px;
+      }
+      .usage-cell .v {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .usage-cell .c {
+        color: var(--c-ok);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      footer {
+        padding-top: 10px;
+        border-top: 1px solid var(--c-border);
+        text-align: center;
+      }
+      #warn {
+        margin-bottom: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="icons/icon48.png" alt="" />
+      <h1>OpenTranslate</h1>
+      <a href="#" id="openPdf">PDF</a>
+      <a href="#" id="openOptions">设置</a>
+    </header>
+
+    <div id="warn" class="warn" hidden>
+      <span id="warnText">尚未配置 API Key，</span><a href="#" id="useOllamaQuick" hidden>一键使用本地 Ollama</a><span id="warnSep" hidden> 或 </span><a href="#" id="goSetup">去设置</a>
+    </div>
+
+    <button id="toggle" class="btn btn-primary">翻译此页面</button>
+    <div id="stats" class="hint"></div>
+
+    <div class="row">
+      <label>模型</label>
+      <select id="model"></select>
+    </div>
+    <div class="row">
+      <label>翻译为</label>
+      <select id="targetLang"></select>
+    </div>
+    <div class="row">
+      <label>显示</label>
+      <div class="seg" id="displayMode">
+        <button data-v="bilingual">双语对照</button>
+        <button data-v="translation">仅译文</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>译文样式</label>
+      <select id="theme"></select>
+    </div>
+    <label class="check"><input type="checkbox" id="autoSite" /> <span id="autoSiteLabel">总是翻译此网站</span></label>
+    <label class="check"><input type="checkbox" id="showFab" /> <span>显示右侧悬浮按钮</span></label>
+
+    <div class="usage-box" id="usageBox">
+      <div class="usage-head">
+        <span>Token 用量与估算费用</span>
+        <a href="#" id="openUsage">明细</a>
+      </div>
+      <div class="usage-grid">
+        <div class="usage-cell">
+          <span class="k">本页</span>
+          <span class="v" id="uPageTok">0</span>
+          <span class="c" id="uPageCost">¥0.00</span>
+        </div>
+        <div class="usage-cell">
+          <span class="k">今日</span>
+          <span class="v" id="uTodayTok">0</span>
+          <span class="c" id="uTodayCost">¥0.00</span>
+        </div>
+        <div class="usage-cell">
+          <span class="k">累计</span>
+          <span class="v" id="uTotalTok">0</span>
+          <span class="c" id="uTotalCost">¥0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <footer class="hint">快捷键：<kbd>Alt</kbd>+<kbd>A</kbd> 翻译/原文，<kbd>Alt</kbd>+<kbd>S</kbd> 切换显示</footer>
+
+    <script src="shared.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
