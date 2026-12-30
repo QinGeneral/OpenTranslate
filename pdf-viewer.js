@@ -539,37 +539,7 @@ function updateUsagePill() {
 }
 
 function renderModelSelect() {
-  const sel = $('modelSel');
-  sel.innerHTML = '';
-  const isLocal = BT.isLocalUrl(settings.baseUrl);
-  const currentVal = (isLocal ? 'local::' : 'cloud::') + settings.model;
-
-  if (detectedLocal?.running && detectedLocal.models?.length) {
-    const grp = document.createElement('optgroup');
-    grp.label = detectedLocal.provider === 'ollama' ? '本地 Ollama（免费）' : '本地模型（免费）';
-    detectedLocal.models.forEach((m) => {
-      const tag = m.loaded ? ' · 运行中' : m.paramSize ? ` · ${m.paramSize}` : '';
-      grp.appendChild(new Option(`${m.name}${tag}`, 'local::' + m.name));
-    });
-    if (isLocal && !detectedLocal.models.some((m) => m.name === settings.model)) {
-      grp.appendChild(new Option(`${settings.model}（本地）`, currentVal));
-    }
-    sel.appendChild(grp);
-  } else if (isLocal) {
-    const grp = document.createElement('optgroup');
-    grp.label = '本地模型';
-    grp.appendChild(new Option(`${settings.model}（本地）`, currentVal));
-    sel.appendChild(grp);
-  }
-
-  const cloudGrp = document.createElement('optgroup');
-  cloudGrp.label = '阿里云百炼（云端）';
-  BT.MODEL_PRESETS.forEach((p) => cloudGrp.appendChild(new Option(p.label, 'cloud::' + p.value)));
-  if (!isLocal && !BT.MODEL_PRESETS.some((p) => p.value === settings.model)) {
-    cloudGrp.appendChild(new Option(`${settings.model}（自定义）`, currentVal));
-  }
-  sel.appendChild(cloudGrp);
-  sel.value = currentVal;
+  BT.renderQuickModelSelect($('modelSel'), settings, detectedLocal);
 }
 
 function applyViewClasses() {
@@ -739,7 +709,9 @@ async function translateItems(pState, targets, myGen) {
   if (BT.needsApiKey(settings) && !settings.apiKey) {
     targets.forEach((p) => {
       p.status = 'error';
-      p.error = '请先在设置页填写 API Key（或切换本地 Ollama）';
+      p.error = BT.isOpenAiUrl(settings.baseUrl)
+        ? '请先在设置页填写 OpenAI API Key（或切换本地 Ollama）'
+        : '请先在设置页填写 API Key（或切换本地 Ollama）';
       renderListPara(p);
       renderOverlayBlock(pState, p);
     });
@@ -1328,18 +1300,10 @@ async function init() {
     });
   };
   $('modelSel').onchange = async (e) => {
-    const val = e.target.value;
-    const isLocalPick = val.startsWith('local::');
-    const model = val.replace(/^(local|cloud)::/, '');
-    const patch = { model };
-    if (isLocalPick) {
-      if (!BT.isLocalUrl(settings.baseUrl)) patch.cloudBaseUrl = settings.baseUrl;
-      patch.baseUrl = detectedLocal?.baseUrl || BT.OLLAMA_DEFAULT_URL;
-    } else {
-      patch.baseUrl = settings.cloudBaseUrl || BT.BASE_URL_PRESETS[0].value;
-    }
+    const patch = BT.resolveQuickModelPatch(e.target.value, settings, detectedLocal);
     await BT.saveSettings(patch);
     settings = await BT.getSettings();
+    renderModelSelect();
     retranslateLoaded();
   };
   $('langSel').onchange = async (e) => {

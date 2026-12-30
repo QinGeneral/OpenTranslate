@@ -7,13 +7,14 @@
   const EXCLUDE_TAGS = new Set([
     'script', 'style', 'noscript', 'template', 'textarea', 'input', 'select', 'option',
     'svg', 'math', 'canvas', 'video', 'audio', 'iframe', 'object', 'embed', 'img',
-    'picture', 'head', 'link', 'meta', 'bt-trans', 'bt-fab', 'bt-toast',
+    'picture', 'head', 'link', 'meta', 'bt-trans', 'bt-fab', 'bt-toast', 'bt-captions',
   ]);
   const CODE_TAGS = new Set(['code', 'kbd', 'samp', 'var', 'tt']);
   const BLOCK_SEL =
     'div,p,ul,ol,li,dl,dt,dd,table,tr,td,th,h1,h2,h3,h4,h5,h6,section,article,aside,header,footer,nav,main,blockquote,pre,form,figure,figcaption,details,summary,hr';
   const SKIP_ANCESTOR_SEL =
-    'pre, bt-trans, bt-fab, bt-toast, script, style, textarea, svg, [translate="no"], .notranslate';
+    'pre, bt-trans, bt-fab, bt-toast, bt-captions, script, style, textarea, svg, [translate="no"], .notranslate' +
+    (BT.videoPlayerSelector ? ', ' + BT.videoPlayerSelector : '');
   const TARGET_PATTERNS = {
     'zh-CN': /[\u3400-\u9fff\uf900-\ufaff]/gu,
     'zh-TW': /[\u3400-\u9fff\uf900-\ufaff]/gu,
@@ -68,6 +69,12 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
   let dirtyTimer = null;
   let lastToastAt = 0;
   const pageUsage = { requests: 0, prompt: 0, completion: 0, cached: 0, cost: 0, cacheHits: 0, unpricedRequests: 0 };
+  const video = BT.createVideoTranslator?.({ getSettings: () => settings, send: safeSend, addUsage, notify: notifyState, toast });
+
+  function addUsage(usage) {
+    if (!usage) return;
+    for (const key of Object.keys(pageUsage)) pageUsage[key] += usage[key] || 0;
+  }
 
   function ensureValidContext(showPrompt = true) {
     if (BT.isContextValid()) return true;
@@ -140,6 +147,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
     if (tag === 'bt-trans') return 'boundary';
     if (tag === 'iframe') return 'iframe';
     if (EXCLUDE_TAGS.has(tag)) return 'ignore';
+    if (BT.videoPlayerSelector && node.matches(BT.videoPlayerSelector)) return 'boundary';
     if (tag === 'pre') return 'boundary';
     if (tag === 'br') {
       const nx = nextSignificantSibling(node);
@@ -554,15 +562,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
       });
     });
     touchedFrames.forEach(syncIframeHeight);
-    if (res && res.ok && res.usage) {
-      pageUsage.requests += res.usage.requests || 0;
-      pageUsage.prompt += res.usage.prompt || 0;
-      pageUsage.completion += res.usage.completion || 0;
-      pageUsage.cached += res.usage.cached || 0;
-      pageUsage.cost += res.usage.cost || 0;
-      pageUsage.cacheHits += res.usage.cacheHits || 0;
-      pageUsage.unpricedRequests += res.usage.unpricedRequests || 0;
-    }
+    if (res?.ok) addUsage(res.usage);
     if (!res || !res.ok) {
       const err = res?.error || '未知错误';
       const invalidated = /context invalidated|扩展已更新/i.test(err);
@@ -673,7 +673,12 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
       return;
     }
     if (BT.needsApiKey(settings) && !settings.apiKey) {
-      toast('请先在设置中填写 API Key（或切换本地 Ollama）', { text: '打开设置', fn: () => safeSend({ type: 'openOptions' }) });
+      toast(
+        BT.isOpenAiUrl(settings.baseUrl)
+          ? '请先在设置中填写 OpenAI API Key（或切换本地 Ollama）'
+          : '请先在设置中填写 API Key（或切换本地 Ollama）',
+        { text: '打开设置', fn: () => safeSend({ type: 'openOptions' }) }
+      );
       return;
     }
     active = true;
@@ -729,7 +734,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
     try {
       const s = settings || (await BT.getSettings());
       await BT.saveSettings({ displayMode: s.displayMode === 'translation' ? 'bilingual' : 'translation' });
-      if (!active) start();
+      if (!active && !video?.state().mode) start();
     } catch {
       ensureValidContext(true);
     }
@@ -747,12 +752,12 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
       else if (u.status === 'error') stats.error++;
       else if (u.status === 'loading' || u.status === 'queued') stats.loading++;
     });
-    return { active, isPdf: isPdfDoc, host: location.hostname, stats, usage: { ...pageUsage } };
+    return { active, isPdf: isPdfDoc, host: location.hostname, stats, usage: { ...pageUsage }, video: video?.state() };
   }
 
   function notifyState() {
     updateFab();
-    safeSend({ type: 'state', active });
+    safeSend({ type: 'state', active: active || !!video?.state().mode });
   }
 
   // ---------------- 悬浮按钮 & 提示 ----------------
@@ -857,6 +862,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
         <div class="wrap">
           <div class="menu">
             <button class="sub close" id="close" title="本页临时隐藏悬浮按钮">×</button>
+            ${video ? '<button class="sub" id="video" title="开启字幕翻译或停止视频翻译（Alt+V）"></button>' : ''}
             <button class="sub" id="mode" title="切换双语对照 / 仅译文（Alt+S）">双语</button>
             <button class="sub" id="opt" title="打开 OpenTranslate 设置">设置</button>
           </div>
@@ -909,6 +915,9 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
         dragging = false;
       });
 
+      root.getElementById('video')?.addEventListener('click', (e) => {
+        if (e.isTrusted && ensureValidContext(true)) video.toggle();
+      });
       fabModeBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         toggleMode();
@@ -956,6 +965,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
     if (fabModeBtn) {
       fabModeBtn.textContent = settings.displayMode === 'translation' ? '仅译文' : '双语';
     }
+    if (video) fabHost.shadowRoot.getElementById('video').textContent = video.state().mode ? '停止视频翻译' : '视频字幕';
   }
 
   function toast(message, action) {
@@ -1006,6 +1016,12 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
         case 'toggleMode':
           await toggleMode();
           break;
+        case 'toggleVideo':
+          if (video) {
+            settings = await BT.getSettings();
+            video.toggle(msg.mode, msg.destination, msg.engine);
+          }
+          break;
       }
       return { ok: true, ...getState() };
     })().then(sendResponse);
@@ -1015,8 +1031,9 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (!BT.isContextValid()) return;
     try {
-      if (area === 'local' && changes.apiKey) {
+      if (area === 'local' && (changes.apiKey || changes.apiKeys)) {
         settings = await BT.getSettings();
+        video?.refresh();
         return;
       }
       if (area !== 'sync') return;
@@ -1028,6 +1045,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
         updateFab();
       }
       if (changes.displayMode) updateFab();
+      if (changes.model || changes.baseUrl || changes.targetLang || changes.extraPrompt) video?.refresh();
       if (!active) return;
       if (changes.model || changes.baseUrl || changes.targetLang || changes.extraPrompt) return restart();
       if (changes.displayMode || changes.theme) rerenderAll();

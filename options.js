@@ -2,6 +2,12 @@ const $ = (id) => document.getElementById(id);
 const CUSTOM = '__custom__';
 let detectedLocal = null;
 let savedCloudBaseUrl = BT.BASE_URL_PRESETS[0].value;
+let savedBailianBaseUrl = BT.BASE_URL_PRESETS[0].value;
+let savedOpenAiBaseUrl = BT.OPENAI_DEFAULT_URL;
+let savedApiKeys = {};
+let draftApiKeys = {};
+let lastKeyBucket = '';
+const fetchedModelsByBucket = {};
 
 function setStatus(text, type = '') {
   const el = $('status');
@@ -34,39 +40,147 @@ function formatLocalModelLabel(m) {
   return parts.length ? `${m.name}（${parts.join(' · ')}）` : m.name;
 }
 
-function syncApiKeyUI() {
-  const local = BT.isLocalUrl(currentBaseUrl());
-  $('apiKey').placeholder = local ? '本地模型无需填写 API Key（可留空）' : 'sk-xxxxxxxxxxxxxxxx';
+function setApiKeyHint(provider) {
+  const el = $('apiKeyHint');
+  el.textContent = '';
+  if (provider === 'openai') {
+    el.append('在 ');
+    const a = document.createElement('a');
+    a.href = 'https://platform.openai.com/api-keys';
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = 'OpenAI Platform → API Keys';
+    el.append(a, ' 创建（如 sk-proj-...）。Key 仅保存在本机并按接口域名分开存储，不会同步。');
+  } else if (provider === 'bailian') {
+    el.append('在 ');
+    const a = document.createElement('a');
+    a.href = 'https://bailian.console.aliyun.com/?tab=model#/api-key';
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = '百炼控制台 → API Key';
+    el.append(a, ' 创建。Key 仅保存在本机并按接口域名分开存储，不会同步；使用本地 Ollama 时可留空。');
+  } else if (provider === 'local') {
+    el.textContent = '本地模型无需填写 API Key（可留空），切换本地时不会向外发送云端 Key。';
+  } else {
+    el.textContent = '填写该 OpenAI 兼容服务商对应的 API Key。Key 仅保存在本机并按接口域名分开存储，不会同步。';
+  }
+}
+
+function syncApiKeyUI({ initial = false } = {}) {
+  const rawUrl = currentBaseUrl();
+  const provider = BT.getProvider(rawUrl);
+  const bucket = BT.apiKeyBucket(rawUrl);
+
+  if (!initial && bucket !== lastKeyBucket) {
+    const curVal = $('apiKey').value.trim();
+    const oldSaved = lastKeyBucket ? savedApiKeys[lastKeyBucket] || '' : '';
+    if (lastKeyBucket) draftApiKeys[lastKeyBucket] = curVal;
+
+    if (!bucket) {
+      $('apiKey').value = '';
+    } else {
+      const nextVal =
+        draftApiKeys[bucket] !== undefined ? draftApiKeys[bucket] : savedApiKeys[bucket] || '';
+      // 若用户先粘贴了新 Key 再切换服务商（旧服务商本无已保存 Key，且新服务商也为空），保留刚输入的 Key
+      if (!nextVal && !oldSaved && curVal) {
+        if (lastKeyBucket) delete draftApiKeys[lastKeyBucket];
+        $('apiKey').value = curVal;
+      } else {
+        $('apiKey').value = nextVal;
+      }
+    }
+  }
+  lastKeyBucket = bucket;
+
+  $('apiKey').placeholder =
+    provider === 'local'
+      ? '本地模型无需填写 API Key（可留空）'
+      : provider === 'openai'
+      ? 'sk-proj-xxxxxxxxxxxxxxxx 或 sk-xxxxxxxxxxxxxxxx'
+      : 'sk-xxxxxxxxxxxxxxxx';
+  setApiKeyHint(provider);
+}
+
+function isKnownPresetIn(list, id) {
+  return list.some((p) => p.value === id);
 }
 
 function rebuildModelOptions(preferredModel) {
-  const isLocal = BT.isLocalUrl(currentBaseUrl());
+  const rawUrl = currentBaseUrl();
+  const provider = BT.getProvider(rawUrl);
+  const isLocal = provider === 'local';
+  const bucket = BT.apiKeyBucket(rawUrl);
   const cur = preferredModel !== undefined ? preferredModel : currentModelId();
-  let items;
-  if (isLocal && detectedLocal?.running && detectedLocal.models?.length) {
-    items = detectedLocal.models.map((m) => ({ value: m.name, label: formatLocalModelLabel(m) }));
-  } else if (isLocal) {
-    items = [];
+
+  let items = [];
+  if (isLocal) {
+    if (detectedLocal?.running && detectedLocal.models?.length) {
+      items = detectedLocal.models.map((m) => ({ value: m.name, label: formatLocalModelLabel(m) }));
+    }
+  } else if (provider === 'openai') {
+    items = [...BT.OPENAI_MODEL_PRESETS];
+  } else if (provider === 'bailian') {
+    items = [...BT.MODEL_PRESETS];
   } else {
-    items = BT.MODEL_PRESETS;
+    items = [...BT.OPENAI_MODEL_PRESETS, ...BT.MODEL_PRESETS];
   }
+
+  // 合并从当前接口 /models 拉取到的模型（去重，预设优先保留中文说明）
+  const fetched = !isLocal && bucket ? fetchedModelsByBucket[bucket] : null;
+  if (Array.isArray(fetched) && fetched.length) {
+    const existing = new Set(items.map((x) => x.value));
+    const extra = fetched.filter((id) => !existing.has(id)).map((id) => ({ value: id, label: id }));
+    items = provider === 'custom' ? [...fetched.map((id) => ({ value: id, label: id }))] : [...items, ...extra];
+  }
+
   fill($('modelPreset'), [...items, { label: '自定义模型 ID…', value: CUSTOM }]);
+
   const known = items.some((p) => p.value === cur);
+  const isBailianPreset = isKnownPresetIn(BT.MODEL_PRESETS, cur);
+  const isOpenAiPreset = isKnownPresetIn(BT.OPENAI_MODEL_PRESETS, cur);
+  const isDetectedLocal = !!(detectedLocal?.models?.some((m) => m.name === cur));
+
   if (known) {
     $('modelPreset').value = cur;
     $('model').value = cur;
-  } else if (isLocal && items.length && (!cur || BT.MODEL_PRESETS.some((p) => p.value === cur))) {
+  } else if (isLocal && items.length && (!cur || isBailianPreset || isOpenAiPreset)) {
     // 从云端切换到本地 Ollama 时，自动选中首个已检测到的本地模型
     $('modelPreset').value = items[0].value;
     $('model').value = items[0].value;
-  } else if (!isLocal && !cur) {
+  } else if (provider === 'openai' && (!cur || isBailianPreset || isDetectedLocal)) {
+    // 从百炼或本地切换到 OpenAI 时，自动选中默认推荐 OpenAI 模型
+    $('modelPreset').value = BT.OPENAI_MODEL_PRESETS[0].value;
+    $('model').value = BT.OPENAI_MODEL_PRESETS[0].value;
+  } else if (provider === 'bailian' && (!cur || isOpenAiPreset || isDetectedLocal)) {
+    // 从 OpenAI 或本地切换到百炼时，自动选中默认推荐百炼模型
     $('modelPreset').value = BT.MODEL_PRESETS[0].value;
     $('model').value = BT.MODEL_PRESETS[0].value;
+  } else if (!isLocal && !cur && items.length) {
+    $('modelPreset').value = items[0].value;
+    $('model').value = items[0].value;
   } else {
     $('modelPreset').value = CUSTOM;
     $('model').value = cur;
   }
-  $('model').placeholder = isLocal ? '输入本地模型名，例如 qwen3:8b、qwen2.5:7b' : '输入模型 ID，例如 deepseek-v4-pro';
+
+  $('model').placeholder =
+    provider === 'local'
+      ? '输入本地模型名，例如 qwen3:8b、qwen2.5:7b'
+      : provider === 'openai'
+      ? '输入 OpenAI 模型 ID，例如 gpt-5.4-nano、gpt-4.1-mini、gpt-4o-mini'
+      : provider === 'bailian'
+      ? '输入模型 ID，例如 deepseek-v4-pro'
+      : '输入模型 ID，例如 gpt-4.1-mini、deepseek-chat';
+
+  $('modelHint').textContent =
+    provider === 'openai'
+      ? '支持 GPT-5.4 / GPT-4.1 / GPT-4o / o 系列等 Chat Completions 模型，也可点击「拉取模型」获取你账号下全部可用模型。'
+      : provider === 'bailian'
+      ? '需要先在百炼「模型广场」开通对应模型。Qwen-MT 是专用翻译模型，会逐段调用并使用 translation_options 参数。'
+      : provider === 'local'
+      ? '自动读取本地 Ollama 已拉取模型；若使用 LM Studio / vLLM 等本地服务，可点击「拉取模型」或手动输入模型 ID。'
+      : '填入该接口支持的模型 ID，也可点击「拉取模型」从 /models 接口自动获取列表。';
+
   syncCustom($('modelPreset'), $('model'));
   updatePriceHint();
 }
@@ -130,6 +244,9 @@ function updatePriceHint() {
     el.textContent = `当前计费单价（自定义）：输入 ¥${price.input} / 输出 ¥${price.output}（每百万 tokens）`;
   } else if (price?.local) {
     el.textContent = '本地模型免费（计费 ¥0.00，仍正常统计 Token 消耗；本地运行建议将并发数设为 1~2）';
+  } else if (price && price.currency === 'USD') {
+    const cacheText = price.cache != null ? ` / 缓存命中 $${price.cache}` : '';
+    el.textContent = `OpenAI 参考单价：输入 $${price.input} / 输出 $${price.output}${cacheText}（每百万 tokens · 费用按 1 USD ≈ ¥${BT.USD_TO_CNY} 折算）`;
   } else if (price) {
     const cacheText = price.cache != null ? ` / 缓存命中 ¥${price.cache}` : '';
     const note = price.note ? ` · ${price.note}` : '';
@@ -198,18 +315,22 @@ async function renderUsage() {
 async function load() {
   const s = await BT.getSettings();
   savedCloudBaseUrl = s.cloudBaseUrl || BT.BASE_URL_PRESETS[0].value;
+  savedBailianBaseUrl = s.bailianBaseUrl || BT.BASE_URL_PRESETS[0].value;
+  savedOpenAiBaseUrl = s.openaiBaseUrl || BT.OPENAI_DEFAULT_URL;
+  savedApiKeys = { ...(s.apiKeys || {}) };
+  draftApiKeys = {};
 
   fill($('baseUrlPreset'), [...BT.BASE_URL_PRESETS, { label: '自定义…', value: CUSTOM }]);
   const urlKnown = BT.BASE_URL_PRESETS.some((p) => p.value === s.baseUrl);
   $('baseUrlPreset').value = urlKnown ? s.baseUrl : CUSTOM;
   $('baseUrl').value = s.baseUrl;
   syncCustom($('baseUrlPreset'), $('baseUrl'));
-  syncApiKeyUI();
 
   fill($('targetLang'), BT.TARGET_LANGS);
   fill($('theme'), BT.THEMES);
 
   $('apiKey').value = s.apiKey;
+  syncApiKeyUI({ initial: true });
   $('targetLang').value = s.targetLang;
   $('theme').value = s.theme;
   $('displayMode').value = s.displayMode;
@@ -235,13 +356,18 @@ function collect() {
     const v = Number($(id).value);
     return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
   };
-  const baseUrl = currentBaseUrl().replace(/\/chat\/completions\/?$/, '').replace(/\/+$/, '');
+  const baseUrl = BT.normalizeBaseUrl(currentBaseUrl());
   const model = currentModelId();
-  if (!BT.isLocalUrl(baseUrl) && baseUrl) savedCloudBaseUrl = baseUrl;
-  return {
+  const provider = BT.getProvider(baseUrl);
+  if (provider !== 'local' && baseUrl) savedCloudBaseUrl = baseUrl;
+  if (provider === 'bailian') savedBailianBaseUrl = baseUrl;
+  if (provider === 'openai') savedOpenAiBaseUrl = baseUrl;
+  const patch = {
     apiKey: $('apiKey').value.trim(),
     baseUrl,
     cloudBaseUrl: savedCloudBaseUrl,
+    bailianBaseUrl: savedBailianBaseUrl,
+    openaiBaseUrl: savedOpenAiBaseUrl,
     model,
     targetLang: $('targetLang').value,
     theme: $('theme').value,
@@ -266,9 +392,11 @@ function collect() {
     customPriceInput: $('customPriceInput').value.trim(),
     customPriceOutput: $('customPriceOutput').value.trim(),
   };
+  if (provider === 'custom' && model) patch.customModel = model;
+  return patch;
 }
 
-// 自定义的非阿里云域名需要额外申请访问权限（必须在用户点击事件中调用）
+// 自定义的非预置域名需要额外申请访问权限（必须在用户点击事件中调用）
 async function ensureHostPermission(baseUrl) {
   let url;
   try {
@@ -276,6 +404,7 @@ async function ensureHostPermission(baseUrl) {
   } catch {
     throw new Error('接口地址格式不正确');
   }
+  if (url.hostname === 'api.openai.com' && url.protocol === 'https:') return;
   if (/\.aliyuncs\.com$/.test(url.hostname) && url.protocol === 'https:') return;
   if ((url.hostname === 'localhost' || url.hostname === '127.0.0.1') && url.protocol === 'http:') return;
   const origins = [`${url.protocol}//${url.hostname}/*`];
@@ -290,6 +419,10 @@ async function save() {
   if (!s.baseUrl) throw new Error('请填写接口地址');
   await ensureHostPermission(s.baseUrl);
   await BT.saveSettings(s);
+  const refreshed = await BT.getSettings();
+  savedApiKeys = { ...(refreshed.apiKeys || {}) };
+  draftApiKeys = {};
+  lastKeyBucket = BT.apiKeyBucket(s.baseUrl);
   return s;
 }
 
@@ -300,9 +433,21 @@ $('baseUrlPreset').onchange = () => {
   rebuildModelOptions();
 };
 $('baseUrl').oninput = () => {
-  syncApiKeyUI();
+  const provider = BT.getProvider(currentBaseUrl());
+  $('apiKey').placeholder =
+    provider === 'local'
+      ? '本地模型无需填写 API Key（可留空）'
+      : provider === 'openai'
+      ? 'sk-proj-xxxxxxxxxxxxxxxx 或 sk-xxxxxxxxxxxxxxxx'
+      : 'sk-xxxxxxxxxxxxxxxx';
+  setApiKeyHint(provider);
   updateOllamaBanner();
   updatePriceHint();
+};
+$('baseUrl').onchange = () => {
+  syncApiKeyUI();
+  updateOllamaBanner();
+  rebuildModelOptions();
 };
 $('modelPreset').onchange = () => {
   syncCustom($('modelPreset'), $('model'));
@@ -312,6 +457,36 @@ $('model').oninput = updatePriceHint;
 $('customPriceInput').oninput = updatePriceHint;
 $('customPriceOutput').oninput = updatePriceHint;
 $('detectOllama').onclick = () => runDetectOllama(false);
+$('fetchModels').onclick = async () => {
+  const btn = $('fetchModels');
+  btn.disabled = true;
+  try {
+    const baseUrl = BT.normalizeBaseUrl(currentBaseUrl());
+    if (!baseUrl) throw new Error('请先填写接口地址');
+    await ensureHostPermission(baseUrl);
+    setStatus('正在拉取可用模型…');
+    const res = await chrome.runtime.sendMessage({
+      type: 'fetchModels',
+      baseUrl,
+      apiKey: $('apiKey').value.trim(),
+    });
+    if (!res?.ok) throw new Error(res?.error || '拉取模型失败');
+    if (res.localDetection) {
+      detectedLocal = res.localDetection;
+      updateOllamaBanner();
+    } else {
+      const bucket = BT.apiKeyBucket(baseUrl);
+      if (bucket) fetchedModelsByBucket[bucket] = res.models || [];
+    }
+    rebuildModelOptions();
+    const count = res.models?.length || 0;
+    setStatus(count ? `✓ 已拉取 ${count} 个可用模型` : '接口未返回可用的对话模型', count ? 'ok' : '');
+  } catch (e) {
+    setStatus('✗ ' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+};
 $('useOllama').onclick = async () => {
   if (!detectedLocal?.running) return;
   const url = detectedLocal.baseUrl || BT.OLLAMA_DEFAULT_URL;
@@ -357,7 +532,13 @@ $('save').onclick = async () => {
 $('test').onclick = async () => {
   try {
     const s = await save();
-    if (BT.needsApiKey(s) && !s.apiKey) throw new Error('请先填写 API Key（或切换至本地 Ollama）');
+    if (BT.needsApiKey(s) && !s.apiKey) {
+      throw new Error(
+        BT.isOpenAiUrl(s.baseUrl)
+          ? '请先填写 OpenAI API Key（或切换至本地 Ollama）'
+          : '请先填写 API Key（或切换至本地 Ollama）'
+      );
+    }
     setStatus('正在测试…');
     const t0 = performance.now();
     const res = await chrome.runtime.sendMessage({ type: 'test' });

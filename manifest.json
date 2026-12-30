@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "OpenTranslate",
-  "version": "1.2.0",
-  "description": "开源沉浸式双语翻译插件：支持网页、PDF 原版排版、EPUB 阅读器，兼容阿里云百炼（DeepSeek / Qwen-MT）、Ollama 本地模型与任意 OpenAI 兼容 API。",
+  "version": "1.4.0",
+  "description": "开源沉浸式双语翻译插件，支持网页、PDF、EPUB 及 YouTube、X 视频字幕与语音翻译。可用 OpenAI、阿里云百炼、Ollama 本地模型或兼容 API。",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -23,6 +23,7 @@
   },
   "permissions": ["storage", "unlimitedStorage", "contextMenus", "activeTab", "scripting"],
   "host_permissions": [
+    "https://api.openai.com/*",
     "https://*.aliyuncs.com/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
@@ -31,7 +32,7 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*", "file:///*"],
-      "js": ["shared.js", "content.js"],
+      "js": ["shared.js", "video-audio.js", "video-stream.js", "video.js", "content.js"],
       "css": ["content.css"],
       "run_at": "document_idle",
       "all_frames": false
@@ -44,6 +45,13 @@
         "mac": "Alt+A"
       },
       "description": "翻译 / 显示原文"
+    },
+    "toggle-video": {
+      "suggested_key": {
+        "default": "Alt+V",
+        "mac": "Alt+V"
+      },
+      "description": "开启视频字幕翻译 / 停止视频翻译"
     },
     "toggle-mode": {
       "suggested_key": {

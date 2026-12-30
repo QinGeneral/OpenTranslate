@@ -12,37 +12,7 @@ function fillSelect(sel, items, value) {
 }
 
 function renderModelSelect() {
-  const sel = $('model');
-  sel.innerHTML = '';
-  const isLocal = BT.isLocalUrl(settings.baseUrl);
-  const currentVal = (isLocal ? 'local::' : 'cloud::') + settings.model;
-
-  if (detectedLocal?.running && detectedLocal.models?.length) {
-    const grp = document.createElement('optgroup');
-    grp.label = detectedLocal.provider === 'ollama' ? '本地 Ollama（已检测，免费）' : '本地模型服务（免费）';
-    detectedLocal.models.forEach((m) => {
-      const tag = m.loaded ? ' · 运行中' : m.paramSize ? ` · ${m.paramSize}` : '';
-      grp.appendChild(new Option(`${m.name}${tag}`, 'local::' + m.name));
-    });
-    if (isLocal && !detectedLocal.models.some((m) => m.name === settings.model)) {
-      grp.appendChild(new Option(`${settings.model}（自定义）`, currentVal));
-    }
-    sel.appendChild(grp);
-  } else if (isLocal) {
-    const grp = document.createElement('optgroup');
-    grp.label = '本地模型';
-    grp.appendChild(new Option(`${settings.model}（本地）`, currentVal));
-    sel.appendChild(grp);
-  }
-
-  const cloudGrp = document.createElement('optgroup');
-  cloudGrp.label = '阿里云百炼（云端）';
-  BT.MODEL_PRESETS.forEach((p) => cloudGrp.appendChild(new Option(p.label, 'cloud::' + p.value)));
-  if (!isLocal && !BT.MODEL_PRESETS.some((p) => p.value === settings.model)) {
-    cloudGrp.appendChild(new Option(`${settings.model}（自定义）`, currentVal));
-  }
-  sel.appendChild(cloudGrp);
-  sel.value = currentVal;
+  BT.renderQuickModelSelect($('model'), settings, detectedLocal);
 }
 
 function updateWarnBanner() {
@@ -50,7 +20,14 @@ function updateWarnBanner() {
   $('warn').hidden = !needKey;
   if (!needKey) return;
   const hasOllama = !!(detectedLocal?.running && detectedLocal.models?.length);
-  $('warnText').textContent = hasOllama ? '未配置 API Key，已检测到本地 Ollama：' : '尚未配置 API Key，';
+  const keyName = BT.isOpenAiUrl(settings.baseUrl)
+    ? 'OpenAI API Key'
+    : BT.isDashScopeUrl(settings.baseUrl)
+    ? '百炼 API Key'
+    : 'API Key';
+  const fast = !$('videoPanel').hidden && $('speechEngine').value === 'fast';
+  $('warnText').textContent = fast ? `网页和字幕翻译需 ${keyName}，`
+    : hasOllama ? `未配置 ${keyName}，已检测到本地 Ollama：` : `尚未配置 ${keyName}，`;
   $('useOllamaQuick').hidden = !hasOllama;
   $('warnSep').hidden = !hasOllama;
 }
@@ -92,8 +69,56 @@ async function openPdfViewer(srcUrl) {
 }
 
 let contentIsPdf = false;
+let preferredEngine = '';
+
+function renderEngine(video) {
+  const input = $('speechEngine');
+  const engines = BT.speechEngines(settings);
+  const selected = video.engine || preferredEngine;
+  const config = engines.find((e) => e.id === selected) || engines[0];
+  const signature = engines.map((e) => e.label).join(',');
+  if (input.dataset.signature !== signature) {
+    input.replaceChildren(...engines.map((e) => new Option(e.label, e.id)));
+    input.dataset.signature = signature;
+  }
+  input.value = config.id;
+  input.disabled = video.mode === 'speech';
+  $('speech').dataset.destination = config.url;
+  let host;
+  try { host = new URL(config.url).host; } catch {
+    $('speechHint').textContent = '请先在设置中检查服务地址。';
+    return config;
+  }
+  $('speechHint').textContent = config.id === 'fast'
+    ? '本机识别和翻译，无需密钥。请先启动 tools/start-whisper.command。'
+    : config.id === 'whisper'
+    ? '音频仅发至本机 Whisper。识别中的文字会分次发给当前翻译模型。'
+    : config.id === 'realtime'
+    ? `开启后将音轨实时发至 ${host}，由 ${config.model} 同传，费用另计。`
+    : config.ollama
+    ? '音频分段发至本机 Whisper，使用当前模型翻译。'
+    : `音频分段发至 ${host}（${config.model}），识别费用另计。`;
+  return config;
+}
+
+function renderVideo(state) {
+  const video = state?.video;
+  $('videoPanel').hidden = !video || state.isPdf;
+  if ($('videoPanel').hidden) return;
+  const config = renderEngine(video);
+  updateWarnBanner();
+  for (const [id, label] of [['captions', '视频字幕翻译'], ['speech', '语音翻译']]) {
+    const btn = $(id);
+    const running = video.mode === id;
+    btn.setAttribute('aria-pressed', String(running));
+    btn.textContent = running ? (id === 'speech' ? '停止语音翻译' : '停止字幕翻译') : label;
+    btn.disabled = !running && !(id === 'speech' && config.id === 'fast') && BT.needsApiKey(settings) && !settings.apiKey;
+  }
+  $('videoStatus').textContent = video.status || '';
+}
 
 function renderState(state) {
+  renderVideo(state);
   const btn = $('toggle');
   contentIsPdf = !!state?.isPdf;
   if ((!state && isPdfTab) || contentIsPdf) {
@@ -155,6 +180,13 @@ async function init() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   isPdfTab = isPdfUrl(tab?.url);
   settings = await BT.getSettings();
+  preferredEngine = (await chrome.storage.local.get('speechEngine')).speechEngine || '';
+  $('speechEngine').onchange = (e) => {
+    preferredEngine = e.target.value;
+    chrome.storage.local.set({ speechEngine: preferredEngine });
+    renderEngine({});
+    refresh();
+  };
 
   updateWarnBanner();
   renderModelSelect();
@@ -189,18 +221,10 @@ async function init() {
   $('showFab').checked = settings.showFab;
   $('showFab').onchange = (e) => BT.saveSettings({ showFab: e.target.checked });
   $('model').onchange = async (e) => {
-    const val = e.target.value;
-    const isLocalPick = val.startsWith('local::');
-    const model = val.replace(/^(local|cloud)::/, '');
-    const patch = { model };
-    if (isLocalPick) {
-      if (!BT.isLocalUrl(settings.baseUrl)) patch.cloudBaseUrl = settings.baseUrl;
-      patch.baseUrl = detectedLocal?.baseUrl || BT.OLLAMA_DEFAULT_URL;
-    } else {
-      patch.baseUrl = settings.cloudBaseUrl || BT.BASE_URL_PRESETS[0].value;
-    }
+    const patch = BT.resolveQuickModelPatch(e.target.value, settings, detectedLocal);
     await BT.saveSettings(patch);
     settings = await BT.getSettings();
+    renderModelSelect();
     updateWarnBanner();
   };
   $('useOllamaQuick').onclick = async (e) => {
@@ -217,8 +241,19 @@ async function init() {
     renderModelSelect();
     updateWarnBanner();
   };
-  $('targetLang').onchange = (e) => BT.saveSettings({ targetLang: e.target.value });
+  $('targetLang').onchange = async (e) => {
+    settings.targetLang = e.target.value;
+    await BT.saveSettings({ targetLang: settings.targetLang });
+    refresh();
+  };
   $('theme').onchange = (e) => BT.saveSettings({ theme: e.target.value });
+  for (const mode of ['captions', 'speech']) {
+    $(mode).onclick = async () => {
+      $(mode).disabled = true;
+      const destination = $(mode).dataset.destination;
+      renderState(await tabCommand({ type: 'toggleVideo', mode, destination, engine: $('speechEngine').value }));
+    };
+  }
   $('toggle').onclick = async () => {
     if (contentIsPdf) {
       await tabCommand({ type: 'start' });

@@ -93,6 +93,12 @@ bt-trans.bt-block > bt-inner.bt-spinner {
     transform: rotate(360deg);
   }
 }
+
+/* 保留播放器的字幕节点供读取，只在扩展字幕可见时隐藏重叠的字幕。 */
+[data-bt-captions] :is(.ytp-caption-window-container, .vjs-text-track-display, [data-testid="videoCaption"], [data-testid="videoCaptions"]) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
 bt-trans bt-inner.bt-error {
   color: #dc2626 !important;
   font-size: 0.85em;

@@ -37,6 +37,20 @@
         margin: 6px 0 10px;
         text-align: center;
       }
+      #stats:empty { display: none; }
+      #toggle { margin-bottom: 8px; }
+      #videoPanel {
+        margin: 2px 0 12px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--c-border);
+      }
+      .video-actions { display: flex; gap: 8px; }
+      .video-actions button { flex: 1; padding: 7px 4px; font-size: 13px; font-weight: 500; }
+      .video-actions button[aria-pressed="true"] { border-color: var(--c-ok); color: var(--c-ok); }
+      .speech-engine { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--c-sub); margin-top:8px; }
+      #speechEngine { flex:1; min-width:0; padding:5px 7px; }
+      #videoStatus { margin-top: 5px; color: var(--c-primary); overflow-wrap: anywhere; }
+      #speechHint { margin-top: 4px; overflow-wrap: anywhere; }
       .row {
         display: grid;
         grid-template-columns: 64px 1fr;
@@ -101,6 +115,15 @@
       #warn {
         margin-bottom: 10px;
       }
+      body:has(#videoPanel:not([hidden])) {
+        padding: 10px 14px;
+        header, #warn, .row, .check { margin-bottom: 6px; }
+        #toggle { padding: 8px; margin-bottom: 6px; }
+        #videoPanel { margin-bottom: 8px; padding-bottom: 6px; }
+        .row select { padding-block: 5px; }
+        .usage-box { margin-block: 6px; padding-block: 5px; }
+        footer { padding-top: 6px; }
+      }
     </style>
   </head>
   <body>
@@ -117,6 +140,16 @@
 
     <button id="toggle" class="btn btn-primary">翻译此页面</button>
     <div id="stats" class="hint"></div>
+
+    <section id="videoPanel" aria-label="视频翻译" hidden>
+      <div class="video-actions">
+        <button id="captions" class="btn" title="翻译播放器字幕（Alt+V）">视频字幕翻译</button>
+        <button id="speech" class="btn" aria-describedby="speechHint">语音翻译</button>
+      </div>
+      <label class="speech-engine" for="speechEngine">语音引擎<select id="speechEngine"></select></label>
+      <div class="hint" id="videoStatus" role="status"></div>
+      <div class="hint" id="speechHint"></div>
+    </section>
 
     <div class="row">
       <label>模型</label>
