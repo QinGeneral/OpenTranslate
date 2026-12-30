@@ -7,12 +7,14 @@
 
 ---
 
+[下载最新安装包](https://github.com/QinGeneral/OpenTranslate/releases/latest) · [安装说明](#快速安装)
+
 ## 核心特性
 
 - **拾帖分享 X 长文**
-  - OpenTranslate 1.4.1 与[拾帖 1.2.0](https://github.com/QinGeneral/x-post-share) 配合使用。在拾帖中选择「仅中文译文」或「中英对照」，即可按段自动补译已加载的全文，无需滚动，也无需开启整页翻译。
+  - OpenTranslate 1.4.1 及以上可与[拾帖](https://github.com/QinGeneral/x-post-share) 1.2.0 及以上配合使用。在拾帖中选择「仅中文译文」或「中英对照」，即可按段自动补译已加载的全文，无需滚动，也无需开启整页翻译。
   - 只接收清单中授权的拾帖扩展从 X 或 Twitter 顶层页面发来的翻译请求，使用当前模型、额度统计与缓存设置。中文目标沿用简繁偏好，其他语言设置在此次分享时临时使用简体中文。不会将密钥或服务地址传给拾帖。
-  - 新安装时请参考[配套安装说明](https://github.com/QinGeneral/x-post-share#配套安装自动翻译)。在本仓库运行 `python3 tools/package_extension.py` 后加载 `dist/OpenTranslate-1.4.1/`，确保扩展 ID 不随安装路径变化。
+  - 请在同一浏览器配置中安装两个插件的 Release ZIP。两个安装包使用固定的扩展 ID，详见[配套安装说明](https://github.com/QinGeneral/x-post-share#配套安装自动翻译)。
 
 - **YouTube 和 X 视频翻译**
   - 在视频上显示双语字幕或仅显示译文。可读取已有字幕，也可手动开启流式语音翻译，边听边显示译文。
@@ -51,15 +53,10 @@
 
 ## 快速安装
 
-本扩展采用原生 HTML/CSS/JS（Chrome Manifest V3），**无需 Node.js 编译或构建步骤**：
-
-1. 克隆或下载本仓库到本地：
-   ```bash
-   git clone https://github.com/QinGeneral/OpenTranslate.git
-   ```
+1. 在 [Releases](https://github.com/QinGeneral/OpenTranslate/releases/latest) 的 Assets 中下载 `OpenTranslate-版本号.zip`，解压到固定目录。GitHub 自动生成的 Source code 压缩包供开发使用。
 2. 打开 Chrome（或 Edge / Brave 等 Chromium 浏览器），地址栏访问 `chrome://extensions/`。
 3. 打开右上角 **开发者模式（Developer mode）**。
-4. 点击 **加载已解压的扩展程序（Load unpacked）**，选择 `OpenTranslate` 目录。
+4. 点击 **加载已解压的扩展程序（Load unpacked）**，选择解压后直接包含 `manifest.json` 的目录。
 5. 首次安装会自动打开设置页，按下方指引配置云端 API 或本地 Ollama 即可使用。
 
 ---
@@ -202,6 +199,12 @@ OpenTranslate/
   在设置页「额外翻译要求」中填写领域背景、术语保留清单或语气要求（例如 `保留 Prompt、Token、Agent 原文，译文简洁专业`），会自动追加到系统提示词中（对 `Qwen-MT` 会作为 `domains` 参数传入）。
 
 ---
+
+## 自动打包与发布
+
+推送到 `main` 或在 [Actions](https://github.com/QinGeneral/OpenTranslate/actions/workflows/release.yml) 手动运行工作流，都会执行单元测试并生成 ZIP，构建产物保留 14 天。正式发布时，先更新 `manifest.json` 中的 `version`，再为对应提交推送 `v版本号` 标签。工作流会核对版本，发布含 ZIP 和 SHA-256 校验文件的 GitHub Release，并下载附件核验。
+
+本地运行 `python3 tools/package_extension.py` 可在 `dist/` 中生成相同结构的 ZIP 和解压目录。直接加载源码目录时，开发版 ID 会随路径变化，浏览器会为不同 ID 分别存储配置和缓存。
 
 ## 视频功能回归测试
 
