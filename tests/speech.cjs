@@ -12,7 +12,7 @@ function service(baseUrl) {
   const context = vm.createContext({
     URL, FormData, Blob, AbortSignal, atob, importScripts: load,
     chrome: {
-      runtime: { onInstalled: event, onMessage: event, onConnect: event },
+      runtime: { onInstalled: event, onMessage: event, onMessageExternal: event, onConnect: event },
       commands: { onCommand: event }, contextMenus: { onClicked: event },
     },
     async fetch(url, init) {

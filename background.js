@@ -629,8 +629,9 @@ async function cacheKey(text, settings, context) {
   );
 }
 
-async function translateTexts(texts, context, { noCache = false } = {}) {
+async function translateTexts(texts, context, { noCache = false, chinese = false } = {}) {
   const settings = await BT.getSettings();
+  if (chinese && !/^zh(?:-|$)/i.test(settings.targetLang)) settings.targetLang = 'zh-CN';
   if (noCache) settings.enableCache = false;
   const result = new Array(texts.length);
   const keys = await Promise.all(texts.map((t) => cacheKey(t, settings, context)));
@@ -842,6 +843,36 @@ async function sendToTab(tabId, msg) {
   if (!(await ensureContentScript(tabId))) return null;
   return chrome.tabs.sendMessage(tabId, msg);
 }
+
+// 拾帖的发布包与本地开发版由清单按扩展 ID 限定。只接受 X 顶层内容脚本，
+// 不向外部开放通用的 tabCommand、模型配置、密钥或任意网页翻译接口。
+chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
+  if (!chrome.runtime.getManifest().externally_connectable.ids.includes(sender.id)
+      || sender.tab?.id == null || sender.frameId !== 0
+      || !/^https:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\//i.test(sender.url || '')
+      || msg?.type !== 'shitie:zh:v1') return false;
+  (async () => {
+    if (msg.action === 'check') {
+      const s = await BT.getSettings();
+      return { ok:true, batchSize:Math.min(40, Math.max(1, Number(s.batchSize) || 12)),
+        batchChars:Math.min(12000, Math.max(200, Number(s.batchChars) || 2800)) };
+    }
+    const texts = msg.texts;
+    if (msg.action !== 'translate' || !Array.isArray(texts) || !texts.length || texts.length > 40
+        || !texts.every(t => typeof t === 'string' && t.trim()) || texts.join('').length > 32000) {
+      return { ok:false, reason:'invalid' };
+    }
+    const { translations } = await translateTexts(texts, {}, { chinese:true });
+    return { ok:true, translations };
+  })().then(sendResponse, e => {
+    // Provider responses can contain private diagnostics. Only return a category.
+    const message = e?.message || '';
+    const reason = /api key|401|403|密钥|鉴权/i.test(message) ? 'key'
+      : /429|额度|余额|限流|频率|限速|配额/i.test(message) ? 'quota' : 'provider';
+    sendResponse({ ok:false, reason });
+  });
+  return true;
+});
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
