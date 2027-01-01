@@ -2,7 +2,7 @@
 
 <p>
   <strong>开源、轻量、隐私优先的 Chrome 沉浸式双语翻译扩展</strong><br />
-  支持网页、原版排版 PDF、在线 EPUB 阅读器及 YouTube、X 视频对话。无需构建，支持 OpenAI、阿里云百炼、本地 Ollama 与 OpenAI 兼容 API。
+  支持输入框中译英、网页、原版排版 PDF、在线 EPUB 阅读器及 YouTube、X 视频对话。无需构建，支持 OpenAI、阿里云百炼、本地 Ollama 与 OpenAI 兼容 API。
 </p>
 
 ---
@@ -10,6 +10,10 @@
 [下载最新安装包](https://github.com/QinGeneral/OpenTranslate/releases/latest) · [安装说明](#快速安装)
 
 ## 核心特性
+
+- **输入框中译英**
+  - 在网页输入框中写中文，点击「译成英文」即可在原处改成英文。发送前可继续修改，也可点「还原中文」。
+  - 使用当前模型，独立于整页翻译。即使网页设置为译成中文，输入框仍然译成英文。
 
 - **拾帖分享 X 长文**
   - OpenTranslate 1.4.1 及以上可与[拾帖](https://github.com/QinGeneral/x-post-share) 1.2.0 及以上配合使用。在拾帖中选择「仅中文译文」或「中英对照」，即可按段自动补译已加载的全文，无需滚动，也无需开启整页翻译。
@@ -99,6 +103,16 @@
 
 ## 使用说明
 
+### 输入框中译英
+
+1. 在网页的单行文本框、搜索框、多行文本框或可编辑区域输入中文。输入法完成组词后，输入框旁会显示 **「译成英文」**。
+2. 点击按钮，扩展将当前输入框的全文交给已选的模型。译文会填回原处，扩展不会自动发送消息或提交表单。
+3. 如需恢复原文，在继续编辑或移开焦点之前点击 **「还原中文」**。等待时可以继续打字，修改文本或切换输入框后，旧译文不会覆盖新内容。
+
+按钮默认开启，在工具栏弹窗或设置页的「显示」里可单独关闭。适用于顶层网页，支持开放的 Shadow DOM 和模态对话框。遇到附件、链接、不可编辑的提及或译文超过输入框字数限制时，扩展保留原文并提供「复制英文」。
+
+输入时不会自动请求翻译，密码框、只读框和禁用框不显示按钮。使用云端模型时，点击后草稿会发送给相应服务商。输入框翻译计入用量统计，扩展不将草稿或译文写入翻译缓存。
+
 ### 网页与在线 EPUB 翻译
 - **开始 / 还原翻译**：点击网页右侧悬浮按钮 **「译」**、点击工具栏插件图标 →「翻译此页面」、右键页面选择「翻译此页面 / 显示原文」，或使用快捷键 `Alt + A`（macOS 为 `Option + A`）。
 - **悬浮按钮快捷菜单**：鼠标悬停在右侧悬浮按钮上，可快速切换 **双语 / 仅译文**、打开 **设置** 或在本页临时隐藏悬浮球；按住悬浮球上下拖动可调整高度。
@@ -171,12 +185,13 @@ OpenTranslate/
 ├── shared.js           # OpenAI/百炼模型预设、官方参考单价表、按域名隔离的 Key 存储与快捷模型选择封装
 ├── background.js       # Service Worker：OpenAI/百炼/Qwen-MT/Ollama 调用、参数自适应与重试、模型拉取、缓存、Token 统计、PDF 分片中转
 ├── content.js          # 内容脚本：段落识别、同源 iframe / Shadow DOM 扫描、模态 dialog 顶层悬浮球、PDF 就地接管
+├── input.js            # 输入框中译英、过期请求处理和原文还原
 ├── content.css         # 网页双语译文样式
 ├── video.js            # 播放器选择、时间轴与滚动字幕读取、字幕展示和切换
 ├── video-audio.js      # 读取当前视频音轨，生成 PCM 音频帧或兼容接口的 WAV 短句
 ├── video-stream.js     # 本机语音流、云端 WebRTC 同传和字幕修订
 ├── tools/              # 可选的本机 Whisper 服务、英译中安装脚本及 macOS 启动脚本
-├── tests/              # 视频功能回归测试
+├── tests/              # 输入框、视频功能回归测试
 ├── pdf-viewer.html/css/js  # 基于 PDF.js 的原版排版 PDF 双语阅读翻译器
 ├── popup.html/js       # 工具栏弹窗（翻译控制、云端/本地模型一键切换、实时用量卡片）
 ├── options.html/js     # 设置页（API 与 Ollama 自动检测、单价配置、按模型 Token 与费用统计表）
@@ -205,6 +220,12 @@ OpenTranslate/
 推送到 `main` 或在 [Actions](https://github.com/QinGeneral/OpenTranslate/actions/workflows/release.yml) 手动运行工作流，都会执行单元测试并生成 ZIP，构建产物保留 14 天。正式发布时，先更新 `manifest.json` 中的 `version`，再为对应提交推送 `v版本号` 标签。工作流会核对版本，发布含 ZIP 和 SHA-256 校验文件的 GitHub Release，并下载附件核验。
 
 本地运行 `python3 tools/package_extension.py` 可在 `dist/` 中生成相同结构的 ZIP 和解压目录。直接加载源码目录时，开发版 ID 会随路径变化，浏览器会为不同 ID 分别存储配置和缓存。
+
+## 输入框回归测试
+
+在装有 Playwright 和 Chromium 的环境运行 `node tests/input.cjs`，使用临时浏览器配置和本地模拟接口检查中译英、还原、设置开关、输入法、延迟响应及错误处理。可用 `CHROMIUM_PATH` 指定 Chromium，`EXTENSION_PATH` 指定解压目录。
+
+如需实际验证本机 Ollama，可将 `OT_INPUT_OLLAMA` 设为已安装的模型名，`OT_OLLAMA_PORT` 设为本机端口（默认 11434），再运行同一命令。此模式只测试一条示例草稿的翻译与还原，需要本机服务允许该扩展访问。
 
 ## 视频功能回归测试
 

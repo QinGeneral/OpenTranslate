@@ -12,7 +12,7 @@ out.mkdir(parents=True, exist_ok=True)
 
 files = {
     "LICENSE", "README.md", "manifest.json", "background.js", "shared.js",
-    "content.css", "content.js", "video.js", "video-audio.js", "video-stream.js",
+    "content.css", "content.js", "input.js", "video.js", "video-audio.js", "video-stream.js",
     "options.js", "options.html", "popup.js", "popup.html", "ui.css",
     "pdf-viewer.js", "pdf-viewer.css", "pdf-viewer.html",
     "tools/start-whisper.command", "tools/setup-fast.py", "tools/whisper_server.py",

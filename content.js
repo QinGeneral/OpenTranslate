@@ -7,13 +7,13 @@
   const EXCLUDE_TAGS = new Set([
     'script', 'style', 'noscript', 'template', 'textarea', 'input', 'select', 'option',
     'svg', 'math', 'canvas', 'video', 'audio', 'iframe', 'object', 'embed', 'img',
-    'picture', 'head', 'link', 'meta', 'bt-trans', 'bt-fab', 'bt-toast', 'bt-captions',
+    'picture', 'head', 'link', 'meta', 'bt-trans', 'bt-fab', 'bt-toast', 'bt-captions', 'bt-input',
   ]);
   const CODE_TAGS = new Set(['code', 'kbd', 'samp', 'var', 'tt']);
   const BLOCK_SEL =
     'div,p,ul,ol,li,dl,dt,dd,table,tr,td,th,h1,h2,h3,h4,h5,h6,section,article,aside,header,footer,nav,main,blockquote,pre,form,figure,figcaption,details,summary,hr';
   const SKIP_ANCESTOR_SEL =
-    'pre, bt-trans, bt-fab, bt-toast, bt-captions, script, style, textarea, svg, [translate="no"], .notranslate' +
+    'pre, bt-trans, bt-fab, bt-toast, bt-captions, bt-input, script, style, textarea, svg, [translate="no"], .notranslate' +
     (BT.videoPlayerSelector ? ', ' + BT.videoPlayerSelector : '');
   const TARGET_PATTERNS = {
     'zh-CN': /[\u3400-\u9fff\uf900-\ufaff]/gu,
@@ -103,7 +103,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const tag = node.localName;
-    if (EXCLUDE_TAGS.has(tag)) return '';
+    if (EXCLUDE_TAGS.has(tag) || node.isContentEditable) return '';
     if (tag === 'br') return ' ';
     if (skipCode && CODE_TAGS.has(tag)) return '';
     let s = '';
@@ -597,7 +597,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
         const t = r.target;
         if (t.nodeType === 1 && t.closest('bt-trans')) continue;
         const ours = [...r.addedNodes, ...r.removedNodes].every(
-          (n) => n.nodeType === 1 && (n.localName === 'bt-trans' || n.localName === 'bt-fab' || n.localName === 'bt-toast')
+          (n) => n.nodeType === 1 && n.matches('bt-trans, bt-fab, bt-toast, bt-input')
         );
         if (!ours) markDirty(t);
       }
@@ -627,6 +627,10 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
   const isPdfDoc =
     document.contentType === 'application/pdf' ||
     Boolean(document.querySelector('body > embed[type="application/pdf"]'));
+  const inputTranslator = isPdfDoc ? null : BT.createInputTranslator({
+    send: safeSend, addUsage, mountTopLayer,
+    toast: (message, action) => toast(message, action, true),
+  });
   let pdfOpening = false;
 
   async function openCurrentPdfInViewer() {
@@ -968,9 +972,9 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
     if (video) fabHost.shadowRoot.getElementById('video').textContent = video.state().mode ? '停止视频翻译' : '视频字幕';
   }
 
-  function toast(message, action) {
+  function toast(message, action, immediate = false) {
     const now = Date.now();
-    if (now - lastToastAt < 4000) return;
+    if (!immediate && now - lastToastAt < 4000) return;
     lastToastAt = now;
     const host = document.createElement('bt-toast');
     if (typeof host.showPopover === 'function') host.setAttribute('popover', 'manual');
@@ -979,9 +983,9 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
     const root = host.attachShadow({ mode: 'closed' });
     root.innerHTML = `
       <style>
-        div{all:initial;display:flex;gap:12px;align-items:center;max-width:420px;padding:12px 16px;border-radius:10px;
+        div{all:initial;display:flex;gap:12px;align-items:center;max-width:min(420px,100vw - 72px);padding:12px 16px;border-radius:10px;
           background:#1f2937;color:#f9fafb;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)}
-        span{all:initial;color:inherit;font:inherit;word-break:break-all}
+        span{all:initial;color:inherit;font:inherit;overflow-wrap:anywhere;max-height:45vh;overflow:auto;user-select:text}
         button{all:initial;cursor:pointer;color:#93c5fd;font:600 14px system-ui,sans-serif;white-space:nowrap}
       </style><div><span></span></div>`;
     root.querySelector('span').textContent = message;
@@ -1040,6 +1044,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
       const prev = settings;
       settings = await BT.getSettings();
       if (!prev) return;
+      if (changes.showInputTranslate) inputTranslator?.setEnabled(settings.showInputTranslate);
       if (changes.showFab) {
         fabDismissed = false;
         updateFab();
@@ -1062,6 +1067,7 @@ bt-trans bt-inner.bt-error:hover{text-decoration:underline}
         if (settings.autoOpenPdf) openCurrentPdfInViewer();
         return;
       }
+      inputTranslator.setEnabled(settings.showInputTranslate);
       const host = location.hostname;
       if (host && settings.autoSites.some((s) => host === s || host.endsWith('.' + s))) start();
     } catch {}

@@ -338,6 +338,7 @@ async function load() {
   $('temperature').value = s.temperature;
   $('extraPrompt').value = s.extraPrompt;
   $('showFab').checked = s.showFab;
+  $('showInputTranslate').checked = s.showInputTranslate;
   $('autoOpenPdf').checked = !!s.autoOpenPdf;
   $('autoSites').value = s.autoSites.join('\n');
   $('batchSize').value = s.batchSize;
@@ -376,6 +377,7 @@ function collect() {
     temperature: num('temperature', 0, 2, 0.3),
     extraPrompt: $('extraPrompt').value.trim(),
     showFab: $('showFab').checked,
+    showInputTranslate: $('showInputTranslate').checked,
     autoOpenPdf: $('autoOpenPdf').checked,
     autoSites: [
       ...new Set(

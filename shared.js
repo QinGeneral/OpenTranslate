@@ -324,6 +324,7 @@
     concurrency: 4, // 同时进行的请求数
     extraPrompt: '', // 追加给模型的翻译要求，如术语表
     showFab: true, // 页面右侧悬浮按钮
+    showInputTranslate: true, // 在含中文的输入框旁显示「译成英文」
     autoOpenPdf: false, // 打开 PDF 时自动用双语阅读器接管
     autoSites: [], // 自动翻译的域名
     enableCache: true,

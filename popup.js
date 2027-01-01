@@ -220,6 +220,8 @@ async function init() {
 
   $('showFab').checked = settings.showFab;
   $('showFab').onchange = (e) => BT.saveSettings({ showFab: e.target.checked });
+  $('showInputTranslate').checked = settings.showInputTranslate;
+  $('showInputTranslate').onchange = (e) => BT.saveSettings({ showInputTranslate: e.target.checked });
   $('model').onchange = async (e) => {
     const patch = BT.resolveQuickModelPatch(e.target.value, settings, detectedLocal);
     await BT.saveSettings(patch);
